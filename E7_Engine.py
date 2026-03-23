@@ -7,7 +7,7 @@ class E7engine:
     """
     Class E7 manages all recon process:
     - Execute JSrecon
-    - Execute .bat files followinf proper order: Histogramming, MakeUmap, Recon (PSTOF), IF2DICOM
+    - Execute .bat files following proper order: Histogramming, MakeUmap, Recon (PSTOF), IF2DICOM
     """
     def __init__(self, js_tool_path):
         """
