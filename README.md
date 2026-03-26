@@ -31,6 +31,4 @@ Subject input directory must contains 4 .ptd files and one folder containg the .
 
 ## To Do
 
-* Add Preprocess step to properly set up the input direcotory 
-
 * Final transmission of DICOM files via pynetdicom
