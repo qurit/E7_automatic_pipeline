@@ -7,7 +7,7 @@ class E7engine:
     """
     Class E7 manages all recon process:
     - Execute JSrecon
-    - Execute .bat files following proper order: Histogramming, MakeUmap, Recon (PSTOF), IF2DICOM
+    - Execute .bat files followinf proper order: Histogramming, MakeUmap, Recon (PSTOF), IF2DICOM
     """
     def __init__(self, js_tool_path):
         """
@@ -20,7 +20,10 @@ class E7engine:
         This function calls all defined function to execute the recon: from histrogramming to dicom slices.
         INPUT: recon object
         """
-        print(f"\n--- JSRecon: {recon.recon_type} ({recon.acq_val} min) ---")
+        if recon.recon_type == 'static':
+            print(f"\n--- JSRecon: {recon.recon_type} ---")
+        else:
+            print(f"\n--- JSRecon: {recon.recon_type} ({recon.acq_val} min) ---")
         output_path = self._run_jsrecon(recon.patient.root, recon.params_path)
         if not output_path: return False
         
@@ -207,3 +210,4 @@ class E7engine:
                                     extra_file.unlink()
                                 except Exception as e:
                                     print(f"   -> Files not found {extra_file.name}: {e}")
+
