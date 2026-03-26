@@ -87,10 +87,10 @@ class Recon:
             final_dyn_path = self.move_results(self.patient.root, f"DYNAMIC_{self.acq_val}")
             
             if final_dyn_path:
-                sottocartelle = list(Path(final_dyn_path).glob("*-LM-00"))
+                sub_folders = list(Path(final_dyn_path).glob("*-LM-00"))
                 
-                if sottocartelle:
-                    self.final_folder = sottocartelle[0]
+                if sub_folders:
+                    self.final_folder = sub_folders[0]
                     print(f" Final Recon saved in: {self.final_folder}")
                 else:
                     print(f" [WARNING] No Folder '*-LM-00' found in {final_dyn_path}")
