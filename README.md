@@ -13,7 +13,7 @@ Code for running E7 tools with an automatic pipeline. The code is structured in 
 ### To run pipeline with default settings:
 python Main_class.py -p "path to working directory" -r "type of recon"
 
-To Perform preprocessing and execute E7 trough GUI run:
+### To Perform preprocessing and execute E7 trough GUI run:
 python Main_class_GUI.py 
 
 ### User options
