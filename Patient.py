@@ -21,13 +21,13 @@ class Patient:
         self.patient_id = self.root.name 
         self.path_CT = self.root / "CT" 
         self.path_CT_zip = self.root.parent / "CT.zip" ### used for aorta segmentation
-        ### This values will be created during the reconstruction
+        ### These variables will be created during the reconstruction
         self.slices = []
         self.reconstructions = []
     
     def valid_input(self):
         """
-        This function verify if the required files for runing the E7 Recon are in self.root
+        This function verify if the required files for running the E7 Recon are in self.root
         """
         target_dir = Path(self.root)
         if not target_dir.exists():
@@ -105,13 +105,11 @@ class Patient:
         """
         self.reconstructions.append(recon_obj)
     
-    def get_static_recon(self):
+def get_static_recons(self):
         """
-        This function extract the static recon object
+        This function extract all static recon objects
         """
-        for r in self.reconstructions:
-            if r.recon_type == "static": return r 
-        return None
+        return [r for r in self.reconstructions if r.recon_type == "static"]
     
     def get_dynamic_recons(self):
         """
