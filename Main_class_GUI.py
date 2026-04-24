@@ -17,10 +17,12 @@ class E7PipelineApp:
         
         self.main_path = tk.StringVar()
         self.recon_type = tk.StringVar(value="Dynamic")
+        self.num_static = tk.IntVar(value=1) # Contatore per le recon statiche
         
         self.param_files_paths = {
             "Static": None,
             "Dynamic 30m": None,
+            "Dynamic 20m": None,
             "Dynamic 10m": None,
             "Dynamic 5m": None
         }
@@ -50,6 +52,10 @@ class E7PipelineApp:
         ttk.Radiobutton(frame_recon, text="Dynamic", variable=self.recon_type, value="Dynamic", command=self.update_param_choices).pack(side="left", padx=10)
         ttk.Radiobutton(frame_recon, text="Static", variable=self.recon_type, value="Static", command=self.update_param_choices).pack(side="left", padx=10)
 
+        # Spinbox per decidere quante recon statiche fare
+        self.lbl_num_static = ttk.Label(frame_recon, text="N. Recons:")
+        self.spin_num_static = ttk.Spinbox(frame_recon, from_=1, to=10, textvariable=self.num_static, width=5, command=self.update_param_choices, state="readonly")
+
         ### Parameter Files
         frame_editor = ttk.LabelFrame(self.root, text="4. Select and Modify Params File", padding=10)
         frame_editor.pack(fill="both", expand=True, padx=10, pady=5)
@@ -73,7 +79,7 @@ class E7PipelineApp:
         self.text_editor = scrolledtext.ScrolledText(frame_editor, height=12, width=80)
         self.text_editor.pack(fill="both", expand=True, pady=5)
 
-       
+        
         frame_run = ttk.Frame(self.root, padding=10)
         frame_run.pack(fill="x", padx=10, pady=5)
         
@@ -92,7 +98,12 @@ class E7PipelineApp:
 
         main_dir = Path(self.main_path.get())
         
-        raw_folders = [f for f in main_dir.iterdir() if f.is_dir() and not f.name.lower().startswith("mp-")]
+        raw_folders = [
+                            f for f in main_dir.iterdir() 
+                            if f.is_dir() and (
+                                (f.name.lower().startswith("mp-") and "_" in f.name) or not f.name.lower().startswith("mp-")
+                            )
+                        ]
         
         if not raw_folders:
             messagebox.showinfo("Info", "No raw folders found. All folders are already organized as MP-.")
@@ -267,12 +278,27 @@ class E7PipelineApp:
 
     def update_param_choices(self):
         if self.recon_type.get() == "Static":
-            self.combo_slots['values'] = ["Static"]
-        else:
-            self.combo_slots['values'] = ["Static", "Dynamic 30m", "Dynamic 10m", "Dynamic 5m"]
+            self.lbl_num_static.pack(side="left", padx=(30, 5))
+            self.spin_num_static.pack(side="left")
             
+            num = self.num_static.get()
+            slots = [f"Static {i+1}" for i in range(num)]
+            self.combo_slots['values'] = slots
+            
+            for s in slots:
+                if s not in self.param_files_paths:
+                    self.param_files_paths[s] = None
+        else:
+            self.lbl_num_static.pack_forget()
+            self.spin_num_static.pack_forget()
+            
+            self.combo_slots['values'] = ["Static", "Dynamic 30m", "Dynamic 20m", "Dynamic 10m", "Dynamic 5m"]
+            if "Static" not in self.param_files_paths:
+                self.param_files_paths["Static"] = None
+                
         self.combo_slots.current(0)
         self.on_slot_selected()
+
 
     def browse_main_folder(self):
         folder = filedialog.askdirectory(title="Select Folder")
@@ -301,16 +327,30 @@ class E7PipelineApp:
             return
             
         assigned_slots = []
+        static_counter = 1
+        num_statics = self.num_static.get() if self.recon_type.get() == "Static" else 1
+
         for path_str in filepaths:
             p = Path(path_str)
             name = p.name.lower()
             
             if "static" in name or "lym" in name:
-                self.param_files_paths["Static"] = p
-                assigned_slots.append("Static")
+                if self.recon_type.get() == "Static":
+                    if static_counter <= num_statics:
+                        slot_name = f"Static {static_counter}"
+                        self.param_files_paths[slot_name] = p
+                        assigned_slots.append(slot_name)
+                        static_counter += 1
+                else:
+                    if "Static" not in assigned_slots:
+                        self.param_files_paths["Static"] = p
+                        assigned_slots.append("Static")
             elif "30" in name:
                 self.param_files_paths["Dynamic 30m"] = p
                 assigned_slots.append("Dynamic 30m")
+            elif "20" in name:
+                self.param_files_paths["Dynamic 20m"] = p
+                assigned_slots.append("Dynamic 20m")
             elif "10" in name:
                 self.param_files_paths["Dynamic 10m"] = p
                 assigned_slots.append("Dynamic 10m")
@@ -323,7 +363,7 @@ class E7PipelineApp:
         if assigned_slots:
             messagebox.showinfo("Auto-Load Complete", f"Successfully assigned {len(assigned_slots)} files based on names:\n\n" + "\n".join(assigned_slots))
         else:
-            messagebox.showwarning("Auto-Load Warning", "Could not match any filenames to the required slots. Please ensure files contain keywords like 'static', '30', '10', or '5'.")
+            messagebox.showwarning("Auto-Load Warning", "Could not match any filenames to the required slots. Please ensure files contain keywords like 'static', '30','20', '10', or '5'.")
 
     def on_slot_selected(self, event=None):
         slot = self.combo_slots.get()
@@ -361,13 +401,20 @@ class E7PipelineApp:
             messagebox.showwarning("Warning", "Select patient folder.")
             return
             
-        required_slots = self.combo_slots['values']
-        missing_slots = [s for s in required_slots if not self.param_files_paths.get(s)]
-        
-        if missing_slots:
-            msg = "You must select a param file for the following slots:\n\n" + "\n".join(missing_slots)
-            messagebox.showwarning("Missing files", msg)
-            return
+        if self.recon_type.get() == "Dynamic":
+            missing_static = not self.param_files_paths.get("Static")
+            dyn_slots = ["Dynamic 30m", "Dynamic 20m", "Dynamic 10m", "Dynamic 5m"]
+            has_any_dyn = any(self.param_files_paths.get(s) is not None for s in dyn_slots)
+            
+            if missing_static or not has_any_dyn:
+                messagebox.showwarning("Missing files", "You must select a param file for 'Static' and at least one 'Dynamic' slot.")
+                return
+        else:
+            num = self.num_static.get()
+            for i in range(num):
+                if not self.param_files_paths.get(f"Static {i+1}"):
+                    messagebox.showwarning("Missing files", f"You must select a param file for 'Static {i+1}'.")
+                    return
 
         self.btn_run.config(state="disabled", text="Executing...")
         threading.Thread(target=self.run_pipeline, daemon=True).start()
@@ -378,14 +425,15 @@ class E7PipelineApp:
             dyn_flag = (self.recon_type.get() == "Dynamic")
             path_js = "C:/JSRecon12/JSRecon12.js"
             
-            params_static = self.param_files_paths["Static"]
-            
             if dyn_flag:
-                params_dyn = {
-                    30: self.param_files_paths["Dynamic 30m"],
-                    10: self.param_files_paths["Dynamic 10m"],
-                    5:  self.param_files_paths["Dynamic 5m"]
+                params_static = self.param_files_paths["Static"]
+                raw_params_dyn = {
+                    30: self.param_files_paths.get("Dynamic 30m"),
+                    20: self.param_files_paths.get("Dynamic 20m"),
+                    10: self.param_files_paths.get("Dynamic 10m"),
+                    5:  self.param_files_paths.get("Dynamic 5m")
                 }
+                params_dyn = {k: v for k, v in raw_params_dyn.items() if v is not None}
 
             patient_folders = [f for f in main_path.iterdir() if f.is_dir() and f.name.lower().startswith("mp-")]
             
@@ -425,27 +473,56 @@ class E7PipelineApp:
                             if engine.process_recon(r_dyn):
                                 r_dyn.run_patlak(engine)
 
-                    print("\n>>> Static Recon")
-                    r_stat = Recon(sub, "static", params_static)
-                    sub.set_recon(r_stat)
-                    
-                    if engine.process_recon(r_stat):
-                        batch_folder_static = r_stat.output_folder 
-                        DICOM_files_static = list(batch_folder_static.glob("*-PSFTOF*.v-DICOM"))
+                        print("\n>>> Static Recon (Finalize Dynamic Setup)")
+                        r_stat = Recon(sub, "static", params_static)
+                        sub.set_recon(r_stat)
                         
-                        if DICOM_files_static:
-                            path_flip_static = [r_stat.flip(f, sub.path_CT, SLICES_PER_FRAME=sub.slices, TOTAL_FRAMES=1) for f in DICOM_files_static]
+                        if engine.process_recon(r_stat):
+                            batch_folder_static = r_stat.output_folder 
+                            DICOM_files_static = list(batch_folder_static.glob("*-PSFTOF*.v-DICOM"))
+                            
+                            if DICOM_files_static:
+                                path_flip_static = [r_stat.flip(f, sub.path_CT, SLICES_PER_FRAME=sub.slices, TOTAL_FRAMES=1) for f in DICOM_files_static]
+                            else:
+                                print(" [WARNING] No DICOM folder found for static recon.")
+                            
+                            new_folder = r_stat.move_results(patient_path, "STATIC")
+                            if new_folder:
+                                r_stat.output_folder = new_folder
                         else:
-                            print(" [WARNING] No DICOM folder found for static recon.")
+                            print(" Error in static recon ")
+                            
                     else:
-                        print(" Error in static recon ")
+                        num_statics = self.num_static.get()
+                        for i in range(num_statics):
+                            slot_name = f"Static {i+1}"
+                            print(f"\n>>> Static Recon: {slot_name}")
+                            p_path = self.param_files_paths[slot_name]
+                            
+                            r_stat = Recon(sub, "static", p_path)
+                            sub.set_recon(r_stat)
+                            
+                            if engine.process_recon(r_stat):
+                                batch_folder_static = r_stat.output_folder
+                                DICOM_files_static = list(batch_folder_static.glob("*-PSFTOF*.v-DICOM"))
+                                
+                                if DICOM_files_static:
+                                    path_flip_static = [r_stat.flip(f, sub.path_CT, SLICES_PER_FRAME=sub.slices, TOTAL_FRAMES=1) for f in DICOM_files_static]
+                                else:
+                                    print(f" [WARNING] No DICOM folder found for {slot_name}.")
+                                
+                                new_folder = r_stat.move_results(patient_path, f"STATIC_{i+1}")
+                                if new_folder:
+                                    r_stat.output_folder = new_folder
+                            else:
+                                print(f" Error in {slot_name} recon ")
 
-                    static_obj = sub.get_static_recon()
+                    static_objs = sub.get_static_recons()
                     dynamic_objs = sub.get_dynamic_recons()
 
-                    if static_obj and dynamic_objs:
+                    if static_objs and dynamic_objs:
                         print("\n>>> DICOM Conversion")
-                        engine.postprocess_parametric(static_obj, dynamic_objs)
+                        engine.postprocess_parametric(static_objs[0], dynamic_objs)
 
                     print("\n" + "="*50)
                     print(f" E7 Pipeline ended with no errors for Sub: {sub.patient_id}")
