@@ -134,7 +134,6 @@ class E7engine:
 
     def postprocess_parametric(self, static_recon, dynamic_recons):
             """
-        
             """
             if not static_recon or not static_recon.output_folder:
                 print(" ERROR in static recon.")
@@ -142,7 +141,7 @@ class E7engine:
 
             batch_folder_static = static_recon.output_folder
             parametric_tags = ["ki", "dv"]
-            all_durations = ["_30", "_10", "_5"]
+            all_durations = ["_30",  "_20", "_10", "_5"]
 
             print(f"\n>>> moving parametric files to static recon folder for DICOM conversion: {batch_folder_static.name}")
 
@@ -164,8 +163,10 @@ class E7engine:
                 files_stat = self.get_batch_files(batch_folder_static)
                 
                 if files_stat and files_stat.get('IF2Dicom'):
-                    print(f" Exectuing IF2Dicom for {acq_val} min...")
-                    self.run_bat(files_stat['IF2Dicom'])
+                    print(f" Executing IF2Dicom for {acq_val} min...")
+                    
+                    bat_path = files_stat['IF2Dicom']
+                    self.run_bat(bat_path)
                     
                     dicom_dirs = [d for d in batch_folder_static.glob("*DICOM*") if d.is_dir()]
                     
