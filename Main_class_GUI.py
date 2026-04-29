@@ -486,9 +486,8 @@ class E7PipelineApp:
                             else:
                                 print(" [WARNING] No DICOM folder found for static recon.")
                             
-                            new_folder = r_stat.move_results(patient_path, "STATIC")
-                            if new_folder:
-                                r_stat.output_folder = new_folder
+                            # NOTA: Qui r_stat.move_results è stato rimosso in modo che la cartella mantenga 
+                            # il nome originario '-Converted' fino a che i file parametrici non saranno tutti convertiti
                         else:
                             print(" Error in static recon ")
                             
@@ -511,6 +510,7 @@ class E7PipelineApp:
                                 else:
                                     print(f" [WARNING] No DICOM folder found for {slot_name}.")
                                 
+                                # Per le recons puramente statiche multiple va benissimo spostare subito
                                 new_folder = r_stat.move_results(patient_path, f"STATIC_{i+1}")
                                 if new_folder:
                                     r_stat.output_folder = new_folder
@@ -523,6 +523,11 @@ class E7PipelineApp:
                     if static_objs and dynamic_objs:
                         print("\n>>> DICOM Conversion")
                         engine.postprocess_parametric(static_objs[0], dynamic_objs)
+
+                        # RINOMINAZIONE FINALE: Solo ora, a lavoro finito, rinominiamo il -Converted in STATIC
+                        new_folder = static_objs[0].move_results(patient_path, "STATIC")
+                        if new_folder:
+                            static_objs[0].output_folder = new_folder
 
                     print("\n" + "="*50)
                     print(f" E7 Pipeline ended with no errors for Sub: {sub.patient_id}")
@@ -542,3 +547,4 @@ if __name__ == "__main__":
     root = tk.Tk()
     app = E7PipelineApp(root)
     root.mainloop()
+
